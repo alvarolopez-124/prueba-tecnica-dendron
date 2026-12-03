@@ -1,5 +1,7 @@
 # Fincas forestales y Catastro
 
+A continuación explico el procedimiento y la arquitectura de la mini app
+
 Demo de una plataforma de gestión forestal. Das de alta una finca con su límite (en WKT) y su sistema de coordenadas, y la aplicación calcula la superficie y la cruza con las parcelas del Catastro.
 
 - `backend/`: el cálculo en Python (validación, cambio de coordenadas, superficies y cruce con el Catastro), la API con FastAPI y el comando de la Parte A

@@ -67,7 +67,7 @@ De las 8 que no salen:
 - 3 están en el hueco de la L (la 28, la 29 y la 1011 del polígono 509). Caen dentro del rectángulo de la finca pero no la tocan. Es justo el caso del que avisa el enunciado, si no recortara con el polígono exacto se colarían unas 2,7 ha que no son de la finca
 - las otras 5 ni siquiera tocan ese rectángulo y alguna está a 80 o 100 m. Llegan porque amplío la consulta unos 10 m por seguridad y porque, por lo que he visto, el Catastro filtra por el rectángulo de cada parcela y no por su forma real
 
-### ¿Cuadra con la pregunta 1?
+### Cuadra con la pregunta 1?
 
 Sí. Sin redondear las 14 partes suman 136 000,6037 m², justo lo que mide la finca. Para asegurarme de que no era casualidad miré dos cosas más:
 
