@@ -2,7 +2,7 @@
 
 ## Qué he usado
 
-Solo Claude Code (modelo Claude Opus) dentro de VS Code. Nada de Copilot, ChatGPT ni otras herramientas.
+Solo Claude Code (modelo Claude Opus 5.5) dentro de Visual Studio Code
 
 ## Para qué
 
@@ -73,6 +73,17 @@ En uno de los primeros tests del cruce la IA usó `geo.aplicar_lineal`, una func
 
 - Un mensaje de error poco claro. Con la latitud y la longitud al revés la finca se rechazaba con un mensaje genérico en vez del que explica el problema. Lo cazó un test
 - Un comentario que no era verdad. En los tests ponía que con las coordenadas al revés la finca acababa «en el océano Índico». En realidad cae en la costa de Kenia. Es una tontería, pero es otro ejemplo de algo que suena bien y nadie había comprobado
+
+### 7. Pruebas con un navegador limpio que no se parecía al mío
+
+La IA probaba la aplicación con un navegador automático recién abierto y todo salía bien. Al abrirla yo con mi navegador de siempre salieron dos fallos que sus pruebas no podían ver:
+
+- La página ni cargaba, nginx devolvía «400 Request Header Or Cookie Too Large». Las cookies de localhost no distinguen puerto así que el navegador mandaba las de otras apps que tengo en local y se pasaban del límite. Lo vi yo en pantalla
+- Al dar de alta salía «No hay conexión con el servidor». En los logs la petición ni había llegado. La causa era que cada vez que se lanzaba el script de arranque Docker recreaba la API y la web aunque no hubiera cambios (BuildKit mete una marca de tiempo en cada imagen) y la petición se cortaba a medias. Le pedí que no diera nada por cerrado sin entender el porqué y lo encontró reproduciéndolo. De paso salió un tercero, en modo desarrollo Vite daba 431 con esas mismas cookies
+
+Qué hice: arreglar los tres (más margen para las cabeceras, el script ya no recrea lo que está en marcha y la web no se da por arrancada hasta que llega a la API) y cambiar la forma de probar. Ahora la prueba de punta a punta va con unos 30 KB de cookies, en Docker y en desarrollo, y relanzando el script con la página abierta.
+
+Lo que me llevo: que los tests pasen no quiere decir que funcione en el equipo de otra persona. Los revisores van a usar su navegador de diario, no uno limpio.
 
 ## Lo que no he delegado
 
