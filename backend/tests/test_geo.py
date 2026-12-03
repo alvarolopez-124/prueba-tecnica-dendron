@@ -11,10 +11,10 @@ PINAREJOS = (
 DUDOSA = "POLYGON ((578000 4456000, 578300 4456300, 578300 4456000, 578000 4456300, 578000 4456000))"
 
 
-def test_ed50_usa_la_rejilla_del_ign_y_no_la_de_francia():
+def test_ed50_usa_la_rejilla_oficial_del_ign():
     # Valor de referencia de la rejilla NTv2 SPED2ETV2 del IGN para el primer
-    # vértice de la finca. Con la transformación que PROJ elige por defecto
-    # (la de Francia) el punto saldría ~7 m al este.
+    # vértice de la finca. Sin la rejilla, PROJ usaría la transformación de
+    # 7 parámetros y el punto se movería ~0,2 m (2e-6°), fuera de la tolerancia.
     finca = geo.a_etrs89(geo.leer_geometria(PINAREJOS), geo.leer_crs("EPSG:23030"))
     lon, lat = finca.exterior.coords[0]
     assert lon == pytest.approx(-2.08679277, abs=1e-7)
@@ -49,8 +49,10 @@ def test_crs_desconocido_se_rechaza():
 
 
 def test_geometria_que_se_cruza_se_rechaza_sin_reparar():
-    with pytest.raises(geo.EntradaInvalida, match="se cruza consigo mismo"):
+    with pytest.raises(geo.EntradaInvalida, match="se cruza consigo mismo") as e:
         geo.leer_geometria(DUDOSA)
+    # El punto se escribe legible, sin notación científica.
+    assert "(578150, 4456150)" in str(e.value)
 
 
 def test_finca_dudosa_informa_de_los_dos_problemas():

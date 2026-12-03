@@ -25,9 +25,10 @@ from shapely.geometry.base import BaseGeometry
 from shapely.geometry.polygon import orient
 
 # Rejilla oficial del IGN ED50 -> ETRS89 (NTv2 SPED2ETV2, ~0,2 m), incluida en
-# el repositorio para que el resultado no dependa de tener Internet. Sin ella,
-# PROJ elige por defecto la transformación de Francia ("ED50 to ETRS89 (10)"),
-# que desplaza la finca de la prueba ~7 m.
+# el repositorio para que el resultado no dependa de tener Internet ni de cómo
+# esté instalado PROJ. Sin ella, PROJ usa una transformación de 7 parámetros
+# para España ("ED50 to ETRS89 (7)", ~1,5 m), que en la finca de la prueba
+# se separa ~0,2 m de la oficial.
 GRIDS_DIR = Path(__file__).parent / "proj_grids"
 datadir.append_data_dir(str(GRIDS_DIR))
 network.set_network_enabled(False)
@@ -85,13 +86,18 @@ _MOTIVOS_GEOS = {
 }
 
 
+def _num(v: float) -> str:
+    # 4456150.0 -> "4456150"; 40.123456789 -> "40.123457" (sin notación científica)
+    return f"{v:.6f}".rstrip("0").rstrip(".")
+
+
 def _explicar_invalidez(geom: BaseGeometry) -> str:
     razon = shapely.is_valid_reason(geom)  # p. ej. "Self-intersection[578150 4456150]"
     m = re.match(r"^(.*?)\[([-\d.eE+]+) ([-\d.eE+]+)\]$", razon)
     tipo, punto = (m.group(1), (float(m.group(2)), float(m.group(3)))) if m else (razon, None)
     texto = _MOTIVOS_GEOS.get(tipo, f"no es válida ({razon})")
     if punto:
-        texto += f" cerca del punto ({punto[0]:g}, {punto[1]:g})"
+        texto += f" cerca del punto ({_num(punto[0])}, {_num(punto[1])})"
     return texto
 
 
