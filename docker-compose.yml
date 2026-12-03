@@ -1,3 +1,10 @@
+# Toda la aplicación con un solo comando:
+#   docker compose up -d --build
+# Frontend en http://localhost:3000 y API en http://localhost:8000
+#
+# Para simular que el Catastro falla:
+#   CATASTRO_WFS_URL=http://127.0.0.1:9/caido docker compose up -d api
+
 services:
   db:
     image: postgres:16-alpine
@@ -6,6 +13,7 @@ services:
       POSTGRES_PASSWORD: fincas
       POSTGRES_DB: fincas
     ports:
+      # 5434 y no 5432 para no chocar con un PostgreSQL que ya tengas instalado
       - "${POSTGRES_PORT:-5434}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
@@ -14,6 +22,31 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  api:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql+psycopg://fincas:fincas@db:5432/fincas
+      CATASTRO_WFS_URL: ${CATASTRO_WFS_URL:-http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx}
+      CATASTRO_TIMEOUT: ${CATASTRO_TIMEOUT:-20}
+    ports:
+      - "${API_PORT:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/salud')"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  web:
+    build: ./frontend
+    ports:
+      - "${WEB_PORT:-3000}:80"
+    depends_on:
+      api:
+        condition: service_healthy
 
 volumes:
   pgdata:

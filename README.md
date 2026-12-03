@@ -7,17 +7,59 @@ Demo de una plataforma de gestión forestal. Das de alta una finca con su límit
 - [RESULTADOS.md](RESULTADOS.md) y [resultados.json](resultados.json): las respuestas de la Parte A y cómo las he comprobado
 - [AI_LOG.md](AI_LOG.md): cómo he usado la IA y dónde se equivocó
 
-## Arranque rápido
+## Arranque con un comando
 
-Hace falta Python 3.11 o superior, Node.js 20 o superior y PostgreSQL. Para PostgreSQL lo más cómodo es Docker pero no es obligatorio, más abajo pongo otras opciones. Abre tres terminales en la raíz del repo.
-
-En la primera, la base de datos:
+Solo hace falta Docker (en Windows y Mac, Docker Desktop arrancado). Desde la raíz del repo:
 
 ```bash
-docker compose up -d
+./iniciar.sh                                                # Linux o macOS
+powershell -ExecutionPolicy Bypass -File .\iniciar.ps1      # Windows
 ```
 
-Si no quieres usar Docker hay dos alternativas:
+Construye y levanta la base de datos, la API y el frontend, espera a que todo esté listo y abre el navegador en la aplicación. La primera vez tarda unos minutos porque tiene que construir las imágenes, las siguientes es casi inmediato.
+
+- Aplicación: http://localhost:3000
+- API: http://localhost:8000 (documentación interactiva en http://localhost:8000/docs)
+
+Para probarla dale a «Cargar ejemplo» y luego a «Dar de alta».
+
+El script es solo un envoltorio, por debajo hace esto (que también se puede lanzar a mano):
+
+```bash
+docker compose up -d --build --wait
+```
+
+Para pararlo todo:
+
+```bash
+docker compose down        # las fincas guardadas se conservan
+docker compose down -v     # lo borra todo, fincas incluidas
+```
+
+Si algún puerto está ocupado se cambia con `WEB_PORT`, `API_PORT` o `POSTGRES_PORT`, por ejemplo `WEB_PORT=3001 ./iniciar.sh`. Yo tuve que evitar el 8080 y el 5432 porque en mi máquina los usa otro programa, por eso el frontend va en el 3000 y PostgreSQL en el 5434.
+
+Para simular que el Catastro falla con Docker, reinicia solo la API con otra dirección:
+
+```bash
+CATASTRO_WFS_URL=http://127.0.0.1:9/caido docker compose up -d api                       # Linux o macOS
+$env:CATASTRO_WFS_URL = "http://127.0.0.1:9/caido"; docker compose up -d api             # Windows (PowerShell)
+```
+
+Y para volver al Catastro real, lo mismo sin la variable (en PowerShell antes `Remove-Item Env:CATASTRO_WFS_URL`).
+
+## Arranque manual (sin Docker o para desarrollo)
+
+Si prefieres no usar Docker para todo, o quieres tocar el código, hace falta Python 3.11 o superior, Node.js 20 o superior y PostgreSQL. Abre tres terminales en la raíz del repo.
+
+En la primera la base de datos:
+
+```bash
+docker compose up -d db
+```
+
+Ojo con el `db` del final: sin él Docker levanta también su propia API y su frontend, y la API chocaría con la que arrancas a mano en el puerto 8000.
+
+Si no quieres o no puedes usar Docker ni para la base de datos hay dos alternativas:
 
 - Un PostgreSQL que ya tengas instalado. Crea una base de datos vacía y pon su dirección en `DATABASE_URL` antes de arrancar la API, por ejemplo `postgresql+psycopg://usuario:contraseña@localhost:5432/fincas`. La tabla se crea sola
 - SQLite, para probar sin instalar nada. Arranca la API con `DATABASE_URL=sqlite:///fincas.db` y las fincas se guardan en un fichero `backend/fincas.db`. Para echar un vistazo vale, pero la aplicación está pensada para PostgreSQL
@@ -45,7 +87,7 @@ npm install
 npm run dev
 ```
 
-Abre http://localhost:5173 y dale a «Cargar ejemplo» y luego a «Dar de alta». La API con su documentación interactiva está en http://localhost:8000/docs
+Abre http://localhost:5173 (en modo desarrollo el frontend va en el 5173, no en el 3000) y dale a «Cargar ejemplo» y luego a «Dar de alta». La API con su documentación interactiva está en http://localhost:8000/docs
 
 Por si algo no arranca:
 
@@ -124,7 +166,7 @@ Son 73 tests y tardan unos 10 segundos. No necesitan PostgreSQL (usan SQLite en 
 
 Cubren el cálculo (transformación con la rejilla del IGN, superficies, husos, validación), el cliente del Catastro (los tres estados y el orden latitud/longitud), el cruce con una finca en L, el formato exacto de `resultados.json` y el contrato entero de la API, fallos del Catastro incluidos.
 
-En cada push GitHub Actions pasa los tests con Python 3.11 y 3.13, y el linter y el build del frontend.
+En cada push GitHub Actions pasa los tests con Python 3.11 y 3.13, el linter y el build del frontend, y construye las imágenes de Docker.
 
 ## Configuración
 
@@ -136,6 +178,8 @@ Copia `.env.example` a `.env` si quieres cambiar algo. Si ya tienes alguna de es
 | `CATASTRO_TIMEOUT` | Segundos de espera antes de dar por caído el Catastro (20 por defecto) |
 | `DATABASE_URL` | Conexión a la base de datos. Por defecto la de `docker compose` |
 | `POSTGRES_PORT` | Puerto en el que `docker compose` publica PostgreSQL (5434 por defecto) |
+| `API_PORT` | Puerto de la API con Docker (8000 por defecto) |
+| `WEB_PORT` | Puerto del frontend con Docker (3000 por defecto) |
 
 ## Decisiones
 
@@ -184,5 +228,5 @@ Copia `.env.example` a `.env` si quieres cambiar algo. Si ya tienes alguna de es
 - PostGIS, en cuanto hiciera falta consultar en la base de datos cosas como «qué fincas tocan esta parcela» o «fincas en este municipio»
 - El cruce con Red Natura 2000 que propone el enunciado. Encaja como una capa más del mismo modelo (`capas`) con sus propios estados
 - Tests del frontend, con Vitest para los componentes y Playwright para el flujo completo (Playwright ya lo he usado a mano para las capturas)
-- Migraciones con Alembic y un `docker compose` que levante también la API y el frontend
+- Migraciones con Alembic en vez de crear la tabla al arrancar
 - Cachear las respuestas del Catastro para no repetir consultas de zonas ya pedidas

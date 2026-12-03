@@ -44,3 +44,12 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run build
+
+  docker:
+    name: Imágenes de Docker
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Solo comprueba que los Dockerfile construyen; arrancarlas ya lo cubren
+      # los tests del backend y el build del frontend.
+      - run: docker compose build
