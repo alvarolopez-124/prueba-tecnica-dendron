@@ -226,6 +226,8 @@ Copia `.env.example` a `.env` si quieres cambiar algo. Si ya tienes alguna de es
 
 ## Lo que haría con más tiempo
 
+Le he dedicado unas 5 horas, dentro de las 4 a 6 que pide el enunciado. Lo que queda fuera es esto:
+
 - Pasar el análisis a segundo plano con una cola (Celery o RQ con Redis, por ejemplo). El `POST` respondería al momento con la capa en `pendiente` y la interfaz iría preguntando hasta que acabe. Y de paso un endpoint para reanalizar las fincas cuya capa quedó `fallida`
 - PostGIS, en cuanto hiciera falta consultar en la base de datos cosas como «qué fincas tocan esta parcela» o «fincas en este municipio»
 - El cruce con Red Natura 2000 que propone el enunciado. Encaja como una capa más del mismo modelo (`capas`) con sus propios estados
