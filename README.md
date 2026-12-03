@@ -5,9 +5,8 @@ Demo de una plataforma de gestión forestal. Das de alta una finca con su límit
 Lo que hay ahora mismo:
 
 - `backend/`: el cálculo en Python (validación, cambio de coordenadas, superficies y cruce con el Catastro), la API con FastAPI y el comando de la Parte A.
+- `frontend/`: la interfaz en React, con el formulario de alta, la lista de fincas y el mapa.
 - `RESULTADOS.md` y `resultados.json`: las respuestas de la Parte A y cómo las he comprobado.
-
-La interfaz en React está en camino.
 
 ## Qué necesitas
 
@@ -92,6 +91,29 @@ Además de los campos que pide el contrato (`id`, `nombre`, `superficie_ha`, `pa
 
 Todos los errores tienen la misma forma, `{"detail": "mensaje"}`, también cuando el JSON está mal formado. Los mensajes están escritos para quien usa la aplicación, por ejemplo: «Falta el sistema de coordenadas (por ejemplo «EPSG:23030»). No lo suponemos porque, con otro sistema, la misma finca caería en un sitio distinto.»
 
+## Arrancar la interfaz
+
+Con la API ya en marcha (apartado anterior), abre otra terminal y desde la raíz del repositorio:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Y abre http://localhost:5173 en el navegador.
+
+La interfaz habla con la API a través de `/api`, que Vite reenvía a http://localhost:8000. Si la API está en otro sitio, arranca Vite con la variable `API_URL` apuntando a ella.
+
+Qué se puede hacer:
+
+- Dar de alta una finca. El enlace «Cargar ejemplo» rellena el formulario con Los Pinarejos.
+- Ver la lista de fincas guardadas y abrir cualquiera.
+- Ver en el mapa la finca (línea discontinua) y las parcelas recortadas, cada una de un color. Al pasar el ratón por una fila de la tabla se resalta la parcela en el mapa, y al revés.
+- Cambiar el fondo a la ortofoto del PNOA y superponer los lindes oficiales del Catastro, que sirven para comprobar a ojo que los recortes caen donde deben.
+
+Si el Catastro falla, la finca aparece con un aviso naranja que explica qué ha pasado. Si la API no está arrancada, el formulario y la lista lo dicen.
+
 ## Parte A
 
 Con el entorno activado y desde `backend/`:
@@ -131,4 +153,6 @@ Algunas que conviene saber desde ya (iré añadiendo el resto):
 - **Si cualquier trozo de la consulta al Catastro falla, la capa entera queda como fallida.** Prefiero no dar un resultado a dar uno incompleto que parezca bueno.
 - **La API está en Python (FastAPI) y no en Node.** El cálculo tenía que ser en Python, y así la API usa directamente el mismo código que la Parte A, sin un segundo lenguaje ni procesos que se llamen entre sí.
 - **El resultado del análisis se guarda en columnas JSON de PostgreSQL**, sin PostGIS. Para lo que hace la demo (guardar y devolver fincas) no hace falta consultar geometrías dentro de la base de datos, y así la instalación es más sencilla.
+- **Para el frontend elegí Vite, React con TypeScript y Leaflet**, sin librería de componentes: son cuatro pantallas y con CSS propio queda más ligero. TypeScript me ayuda a no desalinear los tipos con lo que devuelve la API.
+- **En el mapa añadí la ortofoto del PNOA y los lindes del WMS del Catastro.** No lo pedía el enunciado, pero para una finca forestal la foto aérea es lo útil, y los lindes oficiales permiten ver de un vistazo si el cálculo cuadra.
 - **El análisis se hace al dar de alta la finca**, dentro de la misma petición. Con fincas normales tarda un par de segundos; con fincas muy grandes podría tardar bastante más, y ahí convendría pasarlo a segundo plano.
