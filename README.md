@@ -21,7 +21,7 @@ powershell -ExecutionPolicy Bypass -File .\iniciar.ps1      # Windows
 Construye y levanta la base de datos, la API y el frontend, espera a que todo esté listo y abre el navegador en la aplicación. La primera vez tarda unos minutos porque tiene que construir las imágenes, las siguientes es casi inmediato.
 
 - Aplicación: http://localhost:3000
-- API: http://localhost:8000 (documentación interactiva en http://localhost:8000/docs)
+- API: http://localhost:8000 (documentación interactiva (Mini Swagger) en http://localhost:8000/docs)
 
 Para probarla dale a «Cargar ejemplo» y luego a «Dar de alta».
 
