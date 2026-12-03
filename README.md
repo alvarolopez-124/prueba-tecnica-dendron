@@ -2,64 +2,55 @@
 
 Demo de una plataforma de gestión forestal. Das de alta una finca con su límite (en WKT) y su sistema de coordenadas, y la aplicación calcula la superficie y la cruza con las parcelas del Catastro.
 
-Lo que hay ahora mismo:
-
 - `backend/`: el cálculo en Python (validación, cambio de coordenadas, superficies y cruce con el Catastro), la API con FastAPI y el comando de la Parte A.
 - `frontend/`: la interfaz en React, con el formulario de alta, la lista de fincas y el mapa.
-- `RESULTADOS.md` y `resultados.json`: las respuestas de la Parte A y cómo las he comprobado.
+- [RESULTADOS.md](RESULTADOS.md) y [resultados.json](resultados.json): las respuestas de la Parte A y cómo las he comprobado.
+- [AI_LOG.md](AI_LOG.md): cómo he usado la IA y dónde se equivocó.
 
-## Qué necesitas
+## Arranque rápido
 
-- Python 3.11 o superior
-- Node.js 20 o superior (para el frontend)
-- Docker (para PostgreSQL)
+Necesitas Python 3.11 o superior, Node.js 20 o superior y Docker. Abre tres terminales en la raíz del repositorio.
 
-## Puesta en marcha del backend
-
-Desde la raíz del repositorio:
-
-```bash
-cd backend
-python -m venv .venv
-```
-
-Activa el entorno:
-
-```bash
-# Windows (PowerShell)
-.venv\Scripts\Activate.ps1
-
-# Linux o macOS
-source .venv/bin/activate
-```
-
-E instala las dependencias:
-
-```bash
-pip install -r requirements-dev.txt
-```
-
-En Windows, si `python` no está en el PATH, usa `py` en su lugar (`py -m venv .venv`).
-
-## Arrancar la API
-
-Primero levanta PostgreSQL desde la raíz del repositorio:
+En la primera, la base de datos:
 
 ```bash
 docker compose up -d
 ```
 
-La base de datos queda escuchando en el puerto 5434. Elegí ese y no el 5432 para no chocar con un PostgreSQL que ya tengas instalado; si también estuviera ocupado, cámbialo con la variable `POSTGRES_PORT` y ajusta `DATABASE_URL` a juego.
-
-Después, con el entorno activado y desde `backend/`:
+En la segunda, la API:
 
 ```bash
+cd backend
+python -m venv .venv
+source .venv/bin/activate          # en Windows (PowerShell): .venv\Scripts\Activate.ps1
+pip install -r requirements-dev.txt
 uvicorn app.main:app --port 8000
 ```
 
-La API queda en http://localhost:8000 y la documentación interactiva en http://localhost:8000/docs. La tabla se crea sola la primera vez.
+En la tercera, la interfaz:
 
-Un ejemplo para probarla:
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Abre http://localhost:5173 y pulsa «Cargar ejemplo» y «Dar de alta». La API, con su documentación interactiva, está en http://localhost:8000/docs.
+
+Unas notas por si algo no arranca:
+
+- En Windows, si `python` no está en el PATH, usa `py` (`py -m venv .venv`). Si PowerShell no deja activar el entorno, ejecuta antes `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass`.
+- PostgreSQL queda en el puerto **5434**, no en el 5432. Lo cambié porque en mi máquina el 5432 lo ocupaba otro programa y la API se habría conectado a una base de datos que no era la suya. Si el 5434 también está ocupado, cambia `POSTGRES_PORT` y `DATABASE_URL` (ver Configuración).
+
+## La API
+
+| Petición | Respuesta |
+|---|---|
+| `POST /fincas` con `{"nombre", "geometria", "crs"}` | 201 con la finca, o 422 con `{"detail": "..."}` si la entrada no vale |
+| `GET /fincas` | 200 con `[{"id", "nombre", "superficie_ha"}]` |
+| `GET /fincas/{id}` | 200 con la finca, o 404 si no existe |
+
+Un ejemplo:
 
 ```bash
 curl -X POST http://localhost:8000/fincas -H "content-type: application/json" -d '{"nombre": "Los Pinarejos", "crs": "EPSG:23030", "geometria": "POLYGON ((577778.48 4455865.50, 578228.48 4455865.50, 578228.48 4456065.50, 578008.48 4456065.50, 578008.48 4456265.50, 577778.48 4456265.50, 577778.48 4455865.50))"}'
@@ -67,7 +58,17 @@ curl http://localhost:8000/fincas
 curl http://localhost:8000/fincas/1
 ```
 
-Para simular que el Catastro falla, arranca la API apuntando a una dirección que no funcione. La finca se guarda igual, con la capa `catastro` en estado `fallida` y el motivo:
+Además de lo que pide el contrato (`id`, `nombre`, `superficie_ha`, `parcelas` y `capas`), la finca trae algunos campos extra: la geometría en GeoJSON para el mapa (la de la finca y la de cada recorte), la superficie geodésica de control, el huso UTM usado y el sistema de coordenadas original. La tabla de la base de datos se crea sola la primera vez.
+
+Todos los errores tienen la misma forma, `{"detail": "mensaje"}`, también cuando el JSON llega mal formado. Los mensajes están pensados para quien usa la aplicación. Por ejemplo, con la finca dudosa del enunciado:
+
+> Falta el sistema de coordenadas (por ejemplo «EPSG:23030»). No lo suponemos porque, con otro sistema, la misma finca caería en un sitio distinto. La geometría no es válida: el límite se cruza consigo mismo cerca del punto (578150, 4456150).
+
+Un detalle de formato: en el WKT va siempre primero la x y luego la y. Con sistemas en grados (EPSG:4258 o EPSG:4326) eso significa longitud y después latitud. Si llegan al revés, la finca cae fuera de España y la API lo dice.
+
+### Simular que el Catastro falla
+
+Arranca la API apuntando a una dirección que no funcione. La finca se guarda igual, con 201, la capa `catastro` en estado `fallida` y el motivo:
 
 ```bash
 # Linux o macOS
@@ -77,42 +78,20 @@ CATASTRO_WFS_URL=http://127.0.0.1:9/caido uvicorn app.main:app --port 8000
 $env:CATASTRO_WFS_URL = "http://127.0.0.1:9/caido"; uvicorn app.main:app --port 8000
 ```
 
-(En PowerShell la variable se queda puesta en esa terminal; para volver al Catastro real, ciérrala o haz `Remove-Item Env:CATASTRO_WFS_URL`.)
+En PowerShell la variable se queda puesta en esa terminal. Para volver al Catastro real, ciérrala o ejecuta `Remove-Item Env:CATASTRO_WFS_URL`.
 
-### Qué devuelve
+Lo he probado con un servidor que no existe, con uno que responde 503 y con una página que no es XML. En los tres casos la finca se guarda con su superficie y el motivo queda claro.
 
-| Petición | Respuesta |
-|---|---|
-| `POST /fincas` con `{"nombre", "geometria", "crs"}` | 201 con la finca, o 422 con `{"detail": "..."}` si la entrada no vale |
-| `GET /fincas` | 200 con `[{"id", "nombre", "superficie_ha"}]` |
-| `GET /fincas/{id}` | 200 con la finca, o 404 si no existe |
-
-Además de los campos que pide el contrato (`id`, `nombre`, `superficie_ha`, `parcelas` y `capas`), la finca trae algunos extra: la geometría en GeoJSON para el mapa (la de la finca y la de cada recorte de parcela), la superficie geodésica de control, el huso UTM usado y el sistema de coordenadas original.
-
-Todos los errores tienen la misma forma, `{"detail": "mensaje"}`, también cuando el JSON está mal formado. Los mensajes están escritos para quien usa la aplicación, por ejemplo: «Falta el sistema de coordenadas (por ejemplo «EPSG:23030»). No lo suponemos porque, con otro sistema, la misma finca caería en un sitio distinto.»
-
-## Arrancar la interfaz
-
-Con la API ya en marcha (apartado anterior), abre otra terminal y desde la raíz del repositorio:
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-Y abre http://localhost:5173 en el navegador.
-
-La interfaz habla con la API a través de `/api`, que Vite reenvía a http://localhost:8000. Si la API está en otro sitio, arranca Vite con la variable `API_URL` apuntando a ella.
-
-Qué se puede hacer:
+## La interfaz
 
 - Dar de alta una finca. El enlace «Cargar ejemplo» rellena el formulario con Los Pinarejos.
 - Ver la lista de fincas guardadas y abrir cualquiera.
-- Ver en el mapa la finca (línea discontinua) y las parcelas recortadas, cada una de un color. Al pasar el ratón por una fila de la tabla se resalta la parcela en el mapa, y al revés.
-- Cambiar el fondo a la ortofoto del PNOA y superponer los lindes oficiales del Catastro, que sirven para comprobar a ojo que los recortes caen donde deben.
+- Ver en el mapa la finca (en línea discontinua) y las parcelas recortadas, cada una de un color. Al pasar el ratón por una fila de la tabla se resalta la parcela en el mapa, y al revés.
+- Cambiar el fondo a la ortofoto del PNOA y superponer los lindes oficiales del Catastro. Sirven para comprobar a ojo que los recortes caen donde deben.
 
 Si el Catastro falla, la finca aparece con un aviso naranja que explica qué ha pasado. Si la API no está arrancada, el formulario y la lista lo dicen.
+
+La interfaz habla con la API a través de `/api`, que Vite reenvía a http://localhost:8000. Si la API está en otro sitio, arranca Vite con la variable `API_URL` apuntando a ella.
 
 ## Parte A
 
@@ -122,7 +101,7 @@ Con el entorno activado y desde `backend/`:
 python -m app.parte_a --verificar
 ```
 
-Esto escribe `resultados.json` en la raíz del repositorio y saca por pantalla las comprobaciones que explico en [RESULTADOS.md](RESULTADOS.md). Necesita conexión, porque consulta el Catastro real.
+Escribe `resultados.json` en la raíz del repositorio y saca por pantalla las comprobaciones que cuento en [RESULTADOS.md](RESULTADOS.md). Necesita conexión, porque consulta el Catastro real. Si el Catastro falla, no escribe nada.
 
 ## Tests
 
@@ -131,28 +110,63 @@ cd backend
 python -m pytest
 ```
 
-Tampoco necesitan PostgreSQL, porque usan SQLite en memoria. Y no llaman al Catastro: usan respuestas reales que guardé en `backend/tests/fixtures/` y simulan los fallos (errores HTTP, respuestas que no son XML, tiempos de espera agotados...).
+Son 73 tests y tardan unos 10 segundos. No necesitan PostgreSQL, porque usan SQLite en memoria, ni llaman al Catastro: usan respuestas reales que guardé en `backend/tests/fixtures/` y simulan los fallos (errores HTTP, respuestas que no son XML, tiempos de espera agotados, consultas incompletas...).
+
+Cubren el cálculo (transformación con la rejilla del IGN, superficies, husos, validación), el cliente del Catastro (los tres estados y el orden latitud/longitud), el cruce con una finca en L, el formato exacto de `resultados.json` y el contrato completo de la API, fallos del Catastro incluidos.
+
+En cada push, GitHub Actions ejecuta los tests con Python 3.11 y 3.13, y el linter y la compilación del frontend.
 
 ## Configuración
 
-Copia `.env.example` a `.env` si quieres cambiar algo. Las variables son:
+Copia `.env.example` a `.env` si quieres cambiar algo. Las variables de entorno que ya tengas puestas tienen prioridad sobre el `.env`.
 
 | Variable | Para qué sirve |
 |---|---|
 | `CATASTRO_WFS_URL` | Dirección del servicio del Catastro. Cambiándola se pueden simular fallos. |
 | `CATASTRO_TIMEOUT` | Segundos de espera antes de dar por caído el Catastro (20 por defecto). |
-| `DATABASE_URL` | Conexión a PostgreSQL. |
+| `DATABASE_URL` | Conexión a PostgreSQL. Por defecto, la de `docker compose`. |
+| `POSTGRES_PORT` | Puerto en el que `docker compose` publica PostgreSQL (5434 por defecto). |
 
 ## Decisiones
 
-Algunas que conviene saber desde ya (iré añadiendo el resto):
+**Cálculo**
 
-- **Para ED50 uso la rejilla oficial del IGN**, que va dentro del repositorio (`backend/app/proj_grids/`). Así el resultado es el mismo en cualquier máquina, tenga o no Internet.
-- **Las superficies se miden en el UTM del huso de cada geometría**, no siempre en el huso 30. En Canarias, medir en el huso 30 da un 4 % de más.
-- **Las geometrías no válidas se rechazan, no se reparan.** Cada forma de reparar da una superficie distinta. En RESULTADOS.md hay un ejemplo con la finca dudosa, que puede salir de 0 a 9 ha según el método.
-- **Si cualquier trozo de la consulta al Catastro falla, la capa entera queda como fallida.** Prefiero no dar un resultado a dar uno incompleto que parezca bueno.
+- **Para ED50 uso la rejilla oficial del IGN**, que va dentro del repositorio (`backend/app/proj_grids/`). Así el resultado es el mismo en cualquier máquina, haya o no Internet. Sin ella, PROJ usa una transformación aproximada que, en Los Pinarejos, mueve la finca unos 0,2 m.
+- **Las superficies se miden en el UTM del huso de cada geometría**, no siempre en el huso 30. En Canarias, medir en el huso 30 da un 4 % de más. Calculo también la superficie geodésica como control.
+- **El cruce se hace en el UTM de la finca.** Finca, recortes y parcelas se miden en el mismo plano, así que los porcentajes de la finca suman 100 si el Catastro la cubre entera. Con Los Pinarejos lo hacen.
+- **Las geometrías no válidas se rechazan, no se reparan.** Cada forma de reparar da una superficie distinta: la finca dudosa puede salir de 0 a 9 ha según el método (está en RESULTADOS.md).
+- **Si la finca no cae en España con el sistema indicado, la rechazo.** Es la forma más fiable que encontré de detectar un sistema de coordenadas equivocado o la latitud y la longitud al revés.
+
+**Catastro**
+
+- **El estado se decide por el contenido de la respuesta, no por el código HTTP**, porque el Catastro responde 200 casi siempre.
+- **Los rectángulos grandes los parto en trozos de unos 1 km.** Probando, un cuadrado de 2×2 km tardaba unos 9 segundos y uno de 15×11 km no llegaba a responder.
+- **Si cualquier trozo falla, la capa entera queda como fallida.** Prefiero no dar resultado a dar uno incompleto que parezca bueno. Por lo mismo, si el Catastro dice que hay más parcelas de las que devuelve, también la doy por fallida.
+
+**Aplicación**
+
 - **La API está en Python (FastAPI) y no en Node.** El cálculo tenía que ser en Python, y así la API usa directamente el mismo código que la Parte A, sin un segundo lenguaje ni procesos que se llamen entre sí.
-- **El resultado del análisis se guarda en columnas JSON de PostgreSQL**, sin PostGIS. Para lo que hace la demo (guardar y devolver fincas) no hace falta consultar geometrías dentro de la base de datos, y así la instalación es más sencilla.
-- **Para el frontend elegí Vite, React con TypeScript y Leaflet**, sin librería de componentes: son cuatro pantallas y con CSS propio queda más ligero. TypeScript me ayuda a no desalinear los tipos con lo que devuelve la API.
-- **En el mapa añadí la ortofoto del PNOA y los lindes del WMS del Catastro.** No lo pedía el enunciado, pero para una finca forestal la foto aérea es lo útil, y los lindes oficiales permiten ver de un vistazo si el cálculo cuadra.
-- **El análisis se hace al dar de alta la finca**, dentro de la misma petición. Con fincas normales tarda un par de segundos; con fincas muy grandes podría tardar bastante más, y ahí convendría pasarlo a segundo plano.
+- **El resultado del análisis se guarda en columnas JSON de PostgreSQL**, sin PostGIS. Para lo que hace la demo (guardar y devolver fincas) no hace falta consultar geometrías dentro de la base de datos, y la instalación es más sencilla.
+- **El análisis se hace dentro del `POST`.** Con fincas normales tarda un par de segundos. Me planteé pasarlo a segundo plano, pero entonces el `POST` devolvería la capa en un estado «pendiente» que no está en el contrato, y preferí no arriesgarme con la comprobación automática. Lo dejo en lo que haría con más tiempo.
+- **Para el frontend elegí Vite, React con TypeScript y Leaflet**, sin librería de componentes. Son pocas pantallas y con CSS propio queda más ligero. TypeScript me ayuda a no desalinear los tipos con lo que devuelve la API.
+- **En el mapa añadí la ortofoto del PNOA y los lindes del Catastro.** No lo pedía el enunciado, pero para una finca forestal la foto aérea es lo útil, y los lindes oficiales permiten comprobar de un vistazo que el cálculo cuadra.
+
+## Limitaciones
+
+- **El análisis bloquea la petición.** Una finca de varios kilómetros puede tardar más de un minuto, y a partir de unos 20×20 km la consulta al Catastro se da por fallida para no hacer cientos de peticiones.
+- **Si el Catastro falló al dar de alta una finca, no hay forma de volver a analizarla.** Habría que darla de alta otra vez.
+- **Una finca que cruza dos husos UTM se mide en el huso de su centroide.** Cerca del límite entre husos el error sigue siendo pequeño, pero para fincas muy alargadas sería mejor usar directamente la superficie geodésica.
+- **La rejilla incluida es la de ED50 en la península y Baleares.** Para otros sistemas antiguos, PROJ usa la mejor transformación que tenga disponible.
+- **No hay usuarios, ni edición, ni borrado, ni paginación** en la lista de fincas.
+- **La tabla se crea al arrancar (`create_all`)**, sin migraciones.
+- **El frontend no tiene tests automáticos.** En la CI pasa el linter, la comprobación de tipos y la compilación, y lo he probado a mano y con capturas en el navegador (alta, error de geometría, API caída y mapa con los lindes del Catastro).
+- **Los fondos del mapa (OpenStreetMap, PNOA y Catastro) necesitan Internet.**
+
+## Lo que haría con más tiempo
+
+- **Pasar el análisis a segundo plano** con una cola (por ejemplo Celery o RQ con Redis): el `POST` respondería enseguida con la capa en `pendiente` y la interfaz iría preguntando hasta que termine. Junto a eso, un endpoint para reanalizar las fincas cuya capa quedó `fallida`.
+- **PostGIS**, en cuanto hiciera falta consultar en la base de datos («qué fincas tocan esta parcela», «fincas en este municipio»...).
+- **El cruce con Red Natura 2000** que propone el enunciado. Encaja como otra capa más del mismo modelo (`capas`), con sus propios estados.
+- **Tests del frontend**, con Vitest para los componentes y Playwright para el flujo completo, que ya he usado a mano para las capturas.
+- **Migraciones con Alembic** y un `docker compose` que levante también la API y el frontend.
+- **Guardar en caché las respuestas del Catastro**, para no repetir consultas de zonas ya pedidas.
