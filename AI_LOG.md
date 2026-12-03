@@ -15,11 +15,18 @@ Lo he usado como un compañero de programación, avanzando por fases:
 - Revisar el frontend con capturas reales en el navegador (Playwright con Edge) y no solo mirando que compilaba
 - Redactar la documentación
 
+## Cómo he trabajado con ella
+
+Desde el principio marqué yo la forma de trabajar: todo en local, paso a paso y por fases. Ninguna fase empezaba sin mi visto bueno. La IA me proponía el plan y cómo montar cada parte, y yo decidía la arquitectura antes de que se escribiera el código: qué piezas iba a tener el proyecto (cálculo en Python, API, base de datos y frontend), con qué tecnologías y en qué orden. Cuando algo no me convencía lo cambiaba antes de seguir.
+
 Las decisiones de fondo las tomé yo, por ejemplo:
-- hacer la API en Python y no en Node
+- hacer la API en Python con FastAPI y no en Node, para que use directamente el mismo código del cálculo
+- montarlo por capas separadas: el cálculo por un lado, el cliente del Catastro por otro, la API encima y el frontend aparte
 - no meter el análisis en segundo plano para no arriesgar el contrato de la API
 - que la documentación se leyera natural
 - firmar los commits con `Co-Authored-By` para que el uso de la IA se vea también en el historial
+
+Al acabar cada fase revisaba lo que se había hecho y los resultados antes de dar paso a la siguiente. Dentro de una fase, si la IA veía un problema (como el puerto de la base de datos o los colores repetidos del mapa) lo arreglaba y me lo explicaba, y yo decidía si se quedaba así.
 
 Lo que tocaba mi máquina y mis cuentas también lo llevé yo: el correo de los commits (el personal, no el del trabajo), Docker y la autenticación en GitHub.
 
