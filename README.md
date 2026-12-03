@@ -155,7 +155,13 @@ Copia `.env.example` a `.env` si quieres cambiar algo. Si ya tienes alguna de es
 
 ### Aplicación
 
-- La API va en Python (FastAPI) y no en Node. El cálculo tenía que ser en Python y así la API usa directamente el mismo código que la Parte A, sin otro lenguaje ni procesos llamándose entre sí
+- La API va en Python (FastAPI) y no en Node. El enunciado deja elegir y lo tuve claro por varias razones:
+  - el cálculo tenía que ser en Python sí o sí. Con la API en Python la usa directamente, es el mismo código que genera `resultados.json`. Con Node habría tenido dos opciones, rehacer el cálculo en JavaScript (y mantener dos versiones que pueden dar resultados distintos) o llamar a Python desde Node como proceso aparte o como otro servicio, que son más piezas que se pueden romper
+  - las librerías geográficas de Python (Shapely y pyproj, que usan GEOS y PROJ por debajo) son el estándar para esto. pyproj es la que me deja usar la rejilla oficial del IGN y elegir la transformación según la zona
+  - FastAPI valida la entrada y genera sola la documentación interactiva en `/docs`, que viene muy bien para que cualquiera pruebe el contrato sin escribir código. Y con su `TestClient` los tests del contrato son tests normales de pytest, igual que los del cálculo
+  - Flask o Django también valdrían, pero Flask me obligaba a montar a mano la validación y la documentación, y Django es demasiado para tres endpoints
+
+  Node sí está en el proyecto, pero solo para el frontend: React se construye y se sirve con Vite, que funciona sobre Node.js
 - El resultado del análisis se guarda en columnas JSON de PostgreSQL, sin PostGIS. Para lo que hace la demo (guardar y devolver fincas) no hace falta consultar geometrías dentro de la base de datos y la instalación es más sencilla
 - El análisis se hace dentro del `POST`. Con fincas normales tarda un par de segundos. Me planteé pasarlo a segundo plano pero entonces el `POST` devolvería la capa en un estado «pendiente» que no está en el contrato, y no quería arriesgarme con la comprobación automática. Lo dejo en lo que haría con más tiempo
 - Para el frontend Vite, React con TypeScript y Leaflet, sin librería de componentes. Son pocas pantallas y con CSS propio queda más ligero. TypeScript me ayuda a no desalinear los tipos con lo que devuelve la API
