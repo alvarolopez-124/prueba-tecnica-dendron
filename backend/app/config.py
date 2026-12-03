@@ -21,5 +21,5 @@ def catastro_timeout() -> float:
 
 def database_url() -> str:
     return os.getenv(
-        "DATABASE_URL", "postgresql+psycopg://fincas:fincas@localhost:5432/fincas"
+        "DATABASE_URL", "postgresql+psycopg://fincas:fincas@localhost:5434/fincas"
     )
