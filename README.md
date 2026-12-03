@@ -9,13 +9,23 @@ Demo de una plataforma de gestión forestal. Das de alta una finca con su límit
 
 ## Arranque rápido
 
-Necesitas Python 3.11 o superior, Node.js 20 o superior y Docker. Abre tres terminales en la raíz del repositorio.
+Necesitas Python 3.11 o superior, Node.js 20 o superior y PostgreSQL. Para PostgreSQL lo más cómodo es Docker, pero no es obligatorio (más abajo explico otras opciones). Abre tres terminales en la raíz del repositorio.
 
 En la primera, la base de datos:
 
 ```bash
 docker compose up -d
 ```
+
+Si no quieres usar Docker, tienes dos alternativas:
+
+- **Un PostgreSQL que ya tengas instalado.** Crea una base de datos vacía y pon su dirección en `DATABASE_URL` antes de arrancar la API, por ejemplo `postgresql+psycopg://usuario:contraseña@localhost:5432/fincas`. La tabla se crea sola.
+- **SQLite, para probar sin instalar nada.** Arranca la API con `DATABASE_URL=sqlite:///fincas.db` y las fincas se guardarán en un fichero `backend/fincas.db`. Sirve para echar un vistazo; la aplicación está pensada para PostgreSQL.
+
+  ```bash
+  DATABASE_URL=sqlite:///fincas.db uvicorn app.main:app --port 8000                  # Linux o macOS
+  $env:DATABASE_URL = "sqlite:///fincas.db"; uvicorn app.main:app --port 8000        # Windows (PowerShell)
+  ```
 
 En la segunda, la API:
 
