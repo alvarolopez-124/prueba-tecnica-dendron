@@ -16,7 +16,7 @@ def fixture(nombre: str) -> bytes:
 
 @pytest.fixture(autouse=True)
 def catastro_falso(monkeypatch):
-    # Nunca se llama al Catastro real en los tests.
+    # Los tests no tocan nunca el Catastro de verdad.
     monkeypatch.setenv("CATASTRO_WFS_URL", URL_FALSA)
     monkeypatch.setenv("CATASTRO_TIMEOUT", "2")
 
@@ -27,9 +27,9 @@ def test_feature_collection_ok_y_coordenadas_en_lon_lat():
     [p] = r.parcelas
     assert p.refcat == "27023A14100219"
     assert p.area_catastro_m2 == 18409
-    # posList empieza por "42.930699 -7.620378" (lat lon): se invierte.
+    # En el XML el primer punto es "42.930699 -7.620378" (lat, lon); tiene que darse la vuelta.
     assert p.geometria.exterior.coords[0] == (-7.620378, 42.930699)
-    # El punto de referencia (gml:pos) no forma parte del polígono.
+    # El punto de referencia de la parcela (gml:pos) no debe colarse en el polígono.
     assert len(p.geometria.exterior.coords) == 86
 
 
@@ -114,7 +114,7 @@ def test_bbox_va_en_orden_lat_lon():
 @respx.mock
 def test_rectangulo_grande_se_trocea_y_no_duplica():
     ruta = respx.get(URL_FALSA).mock(return_value=httpx.Response(200, content=fixture("getparcel_lugo.xml")))
-    r = catastro.parcelas_en_rectangulo(-2.10, 40.20, -2.07, 40.22)  # 3 x 2 teselas
+    r = catastro.parcelas_en_rectangulo(-2.10, 40.20, -2.07, 40.22)  # sale en 3 x 2 trozos
     assert ruta.call_count == 6
     assert r.estado == "ok"
     assert [p.refcat for p in r.parcelas] == ["27023A14100219"]

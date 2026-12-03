@@ -1,12 +1,12 @@
-"""Cliente del WFS INSPIRE de parcelas del Catastro.
+"""Cliente del servicio WFS de parcelas del Catastro.
 
-El servicio responde casi siempre HTTP 200 aunque falle, así que el estado se
-decide por el contenido:
+El Catastro contesta con HTTP 200 casi siempre, también cuando algo va mal,
+así que el estado lo decido mirando el contenido:
 
-* FeatureCollection                     -> "ok"     (o "vacio" si no trae parcelas)
-* ExceptionReport con "No records founded" -> "vacio"
-* cualquier otro ExceptionReport, HTTP != 200, respuesta que no es XML,
-  XML inesperado o tiempo de espera agotado -> "fallida"
+- Una FeatureCollection con parcelas es "ok" (sin parcelas, "vacio").
+- Un ExceptionReport que dice "No records founded" es "vacio".
+- Cualquier otra excepción, un código HTTP que no sea 200, algo que no es XML
+  o un tiempo de espera agotado es "fallida".
 """
 
 from __future__ import annotations
@@ -23,9 +23,9 @@ from . import config
 
 Estado = Literal["ok", "vacio", "fallida"]
 
-# Consultas por rectángulo más grandes que esto se trocean: el Catastro tarda
-# ~9 s con 2x2 km y agota el tiempo con 15x11 km.
-TESELA_GRADOS = 0.01  # ~1,1 km de latitud
+# Los rectángulos grandes los parto en trozos. Probando, un cuadrado de 2x2 km
+# tardaba unos 9 s y uno de 15x11 km no llegaba a responder.
+TESELA_GRADOS = 0.01  # algo más de 1 km
 MAX_TESELAS = 400
 
 
@@ -33,7 +33,7 @@ MAX_TESELAS = 400
 class Parcela:
     refcat: str
     area_catastro_m2: float | None
-    geometria: Polygon | MultiPolygon  # ETRS89, lon/lat
+    geometria: Polygon | MultiPolygon  # ETRS89 en (lon, lat)
 
 
 @dataclass
@@ -44,7 +44,7 @@ class RespuestaCatastro:
 
 
 class _Fallo(Exception):
-    """Fallo del servicio; el mensaje es el motivo para el usuario."""
+    """El servicio ha fallado. El mensaje es el motivo que verá el usuario."""
 
 
 def _local(tag: str) -> str:
@@ -55,7 +55,7 @@ def _anillo(pos_list: str) -> list[tuple[float, float]]:
     nums = [float(v) for v in pos_list.split()]
     if len(nums) % 2:
         raise _Fallo("El Catastro ha devuelto una geometría incompleta.")
-    # posList viene en latitud, longitud: le damos la vuelta a (lon, lat).
+    # Ojo: posList viene como latitud, longitud. Le doy la vuelta.
     return [(nums[i + 1], nums[i]) for i in range(0, len(nums), 2)]
 
 
@@ -81,7 +81,7 @@ def _geometria(elem) -> Polygon | MultiPolygon:
 
 
 def interpretar(status: int, contenido: bytes) -> RespuestaCatastro:
-    """Convierte una respuesta HTTP del Catastro en estado + parcelas."""
+    """Traduce una respuesta del Catastro a un estado y su lista de parcelas."""
     try:
         if status != 200:
             raise _Fallo(f"El Catastro ha respondido con un error (HTTP {status}).")
@@ -149,14 +149,13 @@ def parcela_por_refcat(refcat: str) -> RespuestaCatastro:
 
 
 def parcelas_en_rectangulo(lon_min: float, lat_min: float, lon_max: float, lat_max: float) -> RespuestaCatastro:
-    """Parcelas que tocan el rectángulo (en ETRS89 lon/lat).
+    """Parcelas que tocan un rectángulo dado en ETRS89 (lon, lat).
 
-    Si el rectángulo es grande se trocea en teselas y se juntan los
-    resultados sin duplicados. Si cualquier tesela falla, el conjunto se da
-    por fallido: un resultado a medias se confundiría con uno completo.
+    Si el rectángulo es grande lo parto en trozos y junto lo que devuelve cada
+    uno, sin repetir parcelas. Si falla un solo trozo doy todo por fallido:
+    prefiero no dar resultado a dar uno incompleto que parezca bueno.
     """
-    # El -1e-9 evita una tesela de más por errores de coma flotante
-    # (p. ej. 0.02 / 0.01 = 2.0000000000000018).
+    # Resto 1e-9 porque 0.02 / 0.01 da 2.0000000000000018 y saldría un trozo de más.
     filas = max(1, math.ceil((lat_max - lat_min) / TESELA_GRADOS - 1e-9))
     cols = max(1, math.ceil((lon_max - lon_min) / TESELA_GRADOS - 1e-9))
     if filas * cols > MAX_TESELAS:
@@ -169,7 +168,7 @@ def parcelas_en_rectangulo(lon_min: float, lat_min: float, lon_max: float, lat_m
     for i in range(filas):
         for j in range(cols):
             a, b = lat_min + i * dlat, lon_min + j * dlon
-            # Con EPSG::4258 el Catastro espera latitud antes que longitud.
+            # Con EPSG::4258 el Catastro quiere la latitud primero.
             bbox = f"{a:.7f},{b:.7f},{a + dlat:.7f},{b + dlon:.7f}"
             resp = _pedir({"typenames": "cp:CadastralParcel", "bbox": bbox})
             if resp.estado == "fallida":

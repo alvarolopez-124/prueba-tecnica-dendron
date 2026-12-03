@@ -23,11 +23,11 @@ def catastro_falso(monkeypatch):
 
 
 def test_cruce_con_finca_en_l_descarta_parcelas_del_hueco():
-    # Finca en L (en grados, cerca de Madrid) y tres parcelas: una dentro,
-    # una a medias y otra en el hueco de la L, que toca el rectángulo
-    # envolvente pero no la finca.
+    # Una finca en L cerca de Madrid y tres parcelas: una dentro, otra a
+    # medias y otra metida en el hueco de la L. Esa última está dentro del
+    # rectángulo de la finca pero no la toca, así que no debe salir.
     finca = box(0, 0, 2, 1).union(box(0, 1, 1, 2))
-    def escala(g):  # unidades de 0,001° alrededor de (-3.7, 40.4)
+    def escala(g):  # cada unidad son 0,001 grados, alrededor de (-3.7, 40.4)
         return affinity.translate(affinity.scale(g, 0.001, 0.001, origin=(0, 0)), -3.7, 40.4)
 
     finca = escala(finca)
@@ -41,7 +41,8 @@ def test_cruce_con_finca_en_l_descarta_parcelas_del_hueco():
     assert set(por_ref) == {"DENTRO", "MEDIAS"}
     assert por_ref["DENTRO"].pct_parcela == pytest.approx(100, abs=0.01)
     assert por_ref["MEDIAS"].pct_parcela == pytest.approx(50, abs=0.05)
-    # La finca (3 unidades) está repartida 1/3 y 1/3; el resto no tiene parcela.
+    # La finca mide 3 unidades: cada parcela se lleva un tercio y el resto
+    # se queda sin parcela.
     assert por_ref["DENTRO"].pct_finca == pytest.approx(33.33, abs=0.05)
     assert por_ref["MEDIAS"].pct_finca == pytest.approx(33.33, abs=0.05)
 

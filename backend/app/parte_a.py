@@ -1,13 +1,14 @@
-"""Parte A: calcula las respuestas y las guarda en resultados.json.
+"""Parte A de la prueba: calcula las respuestas y las guarda en resultados.json.
 
-Uso (desde backend/):
-    python -m app.parte_a                      # escribe ../resultados.json
-    python -m app.parte_a --salida otro.json
-    python -m app.parte_a --verificar          # además, comprobaciones independientes
+Se lanza desde la carpeta backend/:
 
-Consulta el Catastro real. Si el Catastro falla, termina con error y NO
-escribe el fichero: un resultados.json con datos a medias sería peor que
-ninguno.
+    python -m app.parte_a                  escribe ../resultados.json
+    python -m app.parte_a --salida x.json  lo escribe en otro sitio
+    python -m app.parte_a --verificar      además saca por pantalla las
+                                           comprobaciones de RESULTADOS.md
+
+Usa el Catastro real. Si el Catastro falla, el comando acaba con error y no
+escribe nada, porque prefiero no tener fichero a tener uno con datos a medias.
 """
 
 from __future__ import annotations
@@ -29,7 +30,7 @@ PINAREJOS = (
 PINAREJOS_CRS = "EPSG:23030"
 OTRAS = ["27023A14100219", "38043A01700438"]
 DUDOSA = "POLYGON ((578000 4456000, 578300 4456300, 578300 4456000, 578000 4456300, 578000 4456000))"
-DUDOSA_CRS = None  # "nos llega por correo, sin más información"
+DUDOSA_CRS = None  # llega por correo sin decir en qué sistema está
 
 RAIZ = Path(__file__).resolve().parents[2]
 
@@ -56,8 +57,9 @@ def calcular() -> dict:
         }
 
     try:
-        geo.validar_entrada(DUDOSA, DUDOSA_CRS)
-        dudosa = {"aceptada": True, "superficie_ha": None, "motivo": None}  # no ocurre
+        geom, crs = geo.validar_entrada(DUDOSA, DUDOSA_CRS)
+        ha = round(geo.area_utm_m2(geo.a_etrs89(geom, crs)) / 10_000, 4)
+        dudosa = {"aceptada": True, "superficie_ha": ha, "motivo": None}
     except geo.EntradaInvalida as e:
         dudosa = {"aceptada": False, "superficie_ha": None, "motivo": str(e)}
 
@@ -69,9 +71,8 @@ def calcular() -> dict:
     }
 
 
-# --------------------------------------------------------------------------
-# Comprobaciones independientes (se documentan en RESULTADOS.md)
-# --------------------------------------------------------------------------
+# Comprobaciones que no se fían del cálculo principal. Los números que salen
+# aquí son los que cuento en RESULTADOS.md.
 
 def verificar() -> None:
     print("\n=== Comprobaciones ===")

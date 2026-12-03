@@ -1,4 +1,4 @@
-"""Configuración leída de variables de entorno (y de un .env si existe)."""
+"""Configuración. Se lee de variables de entorno o de un fichero .env."""
 
 import os
 
@@ -10,8 +10,8 @@ CATASTRO_WFS_URL_DEFECTO = "http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx"
 
 
 def catastro_wfs_url() -> str:
-    # Se lee en cada llamada (no al importar) para que los tests y quien
-    # simule fallos puedan cambiarla sin reiniciar el proceso.
+    # La leo en cada llamada y no al arrancar, para poder cambiarla en los
+    # tests (y al simular fallos) sin reiniciar nada.
     return os.getenv("CATASTRO_WFS_URL") or CATASTRO_WFS_URL_DEFECTO
 
 

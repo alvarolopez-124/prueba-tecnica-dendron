@@ -1,12 +1,8 @@
-"""Operaciones geográficas: validación de la entrada, cambio de sistema de
-coordenadas y cálculo de superficies.
+"""Validación de fincas, cambios de sistema de coordenadas y superficies.
 
-Convenciones internas
----------------------
-* Todas las geometrías "de trabajo" están en ETRS89 geográfico (EPSG:4258)
-  con orden **longitud, latitud** (x, y), sea cual sea el orden oficial del CRS.
-* Las superficies se calculan en metros, en ETRS89 / UTM del huso que
-  corresponde al centroide de la geometría (EPSG:258xx).
+Por dentro trabajo siempre en ETRS89 geográfico (EPSG:4258) y con el orden
+x = longitud, y = latitud, aunque la norma del EPSG diga lo contrario. Las
+superficies las mido en ETRS89 / UTM del huso donde cae cada geometría.
 """
 
 from __future__ import annotations
@@ -24,31 +20,27 @@ from shapely.geometry import MultiPolygon, Polygon
 from shapely.geometry.base import BaseGeometry
 from shapely.geometry.polygon import orient
 
-# Rejilla oficial del IGN ED50 -> ETRS89 (NTv2 SPED2ETV2, ~0,2 m), incluida en
-# el repositorio para que el resultado no dependa de tener Internet ni de cómo
-# esté instalado PROJ. Sin ella, PROJ usa una transformación de 7 parámetros
-# para España ("ED50 to ETRS89 (7)", ~1,5 m), que en la finca de la prueba
-# se separa ~0,2 m de la oficial.
+# Llevo la rejilla del IGN (ED50 a ETRS89) dentro del repo para que el cálculo
+# sea el mismo en cualquier máquina, haya o no Internet. Sin ella PROJ tira de
+# una transformación de 7 parámetros, menos precisa (unos 0,2 m de diferencia
+# en Los Pinarejos). Más detalle en proj_grids/README.md.
 GRIDS_DIR = Path(__file__).parent / "proj_grids"
 datadir.append_data_dir(str(GRIDS_DIR))
 network.set_network_enabled(False)
 
 ETRS89 = CRS.from_epsg(4258)
-GEOD = Geod(ellps="GRS80")  # elipsoide de ETRS89
+GEOD = Geod(ellps="GRS80")  # el elipsoide de ETRS89
 
-# Caja holgada que contiene España (península, Baleares, Canarias, Ceuta y
-# Melilla), en lon/lat. Sirve para detectar coordenadas absurdas, p. ej.
-# un CRS equivocado o latitud y longitud intercambiadas.
+# Rectángulo amplio que cubre toda España, Canarias incluida. No pretende ser
+# exacto: solo sirve para cazar coordenadas que no tienen sentido, como un
+# sistema de coordenadas equivocado o la latitud y la longitud al revés.
 ESPANA_BBOX = (-18.5, 27.4, 4.6, 44.0)
 
 
 class EntradaInvalida(ValueError):
-    """La finca no se puede aceptar. El mensaje es para el usuario final."""
+    """La finca no se puede aceptar. El mensaje lo lee el usuario, así que va en
+    lenguaje llano."""
 
-
-# --------------------------------------------------------------------------
-# Validación de la entrada
-# --------------------------------------------------------------------------
 
 def leer_crs(crs: str | None) -> CRS:
     if crs is None or not str(crs).strip():
@@ -87,12 +79,13 @@ _MOTIVOS_GEOS = {
 
 
 def _num(v: float) -> str:
-    # 4456150.0 -> "4456150"; 40.123456789 -> "40.123457" (sin notación científica)
+    # Para que un punto salga como 4456150 y no como 4.45615e+06.
     return f"{v:.6f}".rstrip("0").rstrip(".")
 
 
 def _explicar_invalidez(geom: BaseGeometry) -> str:
-    razon = shapely.is_valid_reason(geom)  # p. ej. "Self-intersection[578150 4456150]"
+    # GEOS devuelve cosas como "Self-intersection[578150 4456150]"; lo traduzco.
+    razon = shapely.is_valid_reason(geom)
     m = re.match(r"^(.*?)\[([-\d.eE+]+) ([-\d.eE+]+)\]$", razon)
     tipo, punto = (m.group(1), (float(m.group(2)), float(m.group(3)))) if m else (razon, None)
     texto = _MOTIVOS_GEOS.get(tipo, f"no es válida ({razon})")
@@ -102,8 +95,11 @@ def _explicar_invalidez(geom: BaseGeometry) -> str:
 
 
 def leer_geometria(wkt: str | None) -> Polygon | MultiPolygon:
-    """Lee el WKT y comprueba que es un polígono válido. No repara nada:
-    cualquier reparación cambiaría la superficie sin avisar."""
+    """Lee el WKT y comprueba que es un polígono válido.
+
+    Si no lo es, lo rechazo en vez de repararlo: cualquier arreglo automático
+    cambia la superficie sin que nadie se entere.
+    """
     if wkt is None or not str(wkt).strip():
         raise EntradaInvalida("Falta la geometría de la finca (un POLYGON en formato WKT).")
     try:
@@ -129,7 +125,8 @@ def leer_geometria(wkt: str | None) -> Polygon | MultiPolygon:
 
 
 def validar_entrada(wkt: str | None, crs: str | None) -> tuple[Polygon | MultiPolygon, CRS]:
-    """Valida geometría y CRS a la vez y, si fallan los dos, informa de ambos."""
+    """Comprueba geometría y sistema de coordenadas. Si fallan los dos, avisa de
+    los dos a la vez, para que el usuario no tenga que corregir y reintentar."""
     errores: list[str] = []
     geom = crs_obj = None
     try:
@@ -145,10 +142,6 @@ def validar_entrada(wkt: str | None, crs: str | None) -> tuple[Polygon | MultiPo
     return geom, crs_obj
 
 
-# --------------------------------------------------------------------------
-# Cambio de sistema de coordenadas
-# --------------------------------------------------------------------------
-
 NO_CAE_EN_ESPANA = (
     "Con el sistema de coordenadas indicado, la finca no cae en España. "
     "Suele pasar cuando el sistema de coordenadas no es el correcto o "
@@ -162,14 +155,14 @@ def _en_espana(lon_min: float, lat_min: float, lon_max: float, lat_max: float) -
 
 
 def _transformer(origen: CRS, destino: CRS, bounds: tuple[float, float, float, float]) -> Transformer:
-    """Transformer para la zona concreta de la geometría.
+    """Prepara la transformación para la zona donde está la geometría.
 
-    Se pasa el área de interés para que PROJ elija la transformación válida
-    allí (para ED50 en España, la rejilla del IGN) y no la primera de la
-    lista, que puede ser de otro país.
+    Le paso a PROJ el área de interés para que escoja la transformación
+    pensada para esa zona (con ED50 en España, la rejilla del IGN) y que la
+    elección quede explícita en el código.
     """
-    # Primero una conversión aproximada (error de metros) solo para saber
-    # dónde cae la finca; si no es España, se rechaza antes de seguir.
+    # Primero hago una conversión aproximada solo para saber dónde cae. Si no
+    # cae en España no merece la pena seguir.
     aproximado = Transformer.from_crs(origen, ETRS89, always_xy=True)
     caja = aproximado.transform_bounds(*bounds, densify_pts=21)
     if not all(math.isfinite(v) for v in caja) or not _en_espana(*caja):
@@ -186,7 +179,7 @@ def aplicar(geom: BaseGeometry, t: Transformer) -> BaseGeometry:
 
 
 def a_etrs89(geom: BaseGeometry, crs: CRS) -> BaseGeometry:
-    """Pasa la geometría a ETRS89 lon/lat y comprueba que cae en España."""
+    """Pasa la geometría a ETRS89 (lon, lat) y comprueba que cae en España."""
     try:
         resultado = aplicar(geom, _transformer(crs, ETRS89, geom.bounds))
     except EntradaInvalida:
@@ -199,8 +192,7 @@ def a_etrs89(geom: BaseGeometry, crs: CRS) -> BaseGeometry:
     if not _en_espana(*resultado.bounds):
         raise EntradaInvalida(NO_CAE_EN_ESPANA)
     if not resultado.is_valid:
-        # Puede pasar en el límite de lo representable (p. ej. vértices casi
-        # coincidentes); no lo reparamos por la misma razón que en la entrada.
+        # Raro, pero puede pasar con vértices casi pegados. Tampoco lo reparo.
         raise EntradaInvalida(
             f"Al convertir las coordenadas la geometría deja de ser válida: {_explicar_invalidez(resultado)}."
         )
@@ -208,7 +200,8 @@ def a_etrs89(geom: BaseGeometry, crs: CRS) -> BaseGeometry:
 
 
 def huso_utm(lon: float) -> int:
-    """Huso UTM de una longitud, limitado a los de España (28 a 31)."""
+    """Huso UTM de una longitud. Lo limito a 28-31, que son los de España (el
+    extremo oeste de El Hierro cae técnicamente en el 27)."""
     huso = int(math.floor((lon + 180) / 6)) + 1
     return min(max(huso, 28), 31)
 
@@ -223,21 +216,19 @@ def proyectar(geom_etrs89: BaseGeometry, utm: CRS) -> BaseGeometry:
     return aplicar(geom_etrs89, t)
 
 
-# --------------------------------------------------------------------------
-# Superficies
-# --------------------------------------------------------------------------
-
 def area_utm_m2(geom_etrs89: BaseGeometry) -> float:
-    """Superficie en m² en la proyección UTM de su propio huso."""
+    """Superficie en m² en el UTM del huso de la propia geometría."""
     return proyectar(geom_etrs89, crs_utm(geom_etrs89)).area
 
 
 def area_geodesica_m2(geom_etrs89: BaseGeometry) -> float:
-    """Superficie en m² sobre el elipsoide GRS80 (sin proyección)."""
+    """Superficie en m² medida sobre el elipsoide, sin proyectar. La uso como
+    control del cálculo en UTM."""
     poligonos = geom_etrs89.geoms if isinstance(geom_etrs89, MultiPolygon) else [geom_etrs89]
     total = 0.0
     for p in poligonos:
-        # Exterior antihorario e interiores horarios: así pyproj resta los huecos.
+        # pyproj solo resta bien los huecos si el exterior va en sentido
+        # antihorario y los huecos en horario; orient() lo garantiza.
         area, _ = GEOD.geometry_area_perimeter(orient(p, sign=1.0))
         total += area
     return abs(total)

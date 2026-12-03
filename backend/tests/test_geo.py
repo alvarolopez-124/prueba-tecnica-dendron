@@ -12,9 +12,8 @@ DUDOSA = "POLYGON ((578000 4456000, 578300 4456300, 578300 4456000, 578000 44563
 
 
 def test_ed50_usa_la_rejilla_oficial_del_ign():
-    # Valor de referencia de la rejilla NTv2 SPED2ETV2 del IGN para el primer
-    # vértice de la finca. Sin la rejilla, PROJ usaría la transformación de
-    # 7 parámetros y el punto se movería ~0,2 m (2e-6°), fuera de la tolerancia.
+    # Coordenadas del primer vértice transformado con la rejilla del IGN. Sin
+    # la rejilla el punto se movería unos 0,2 m y este test fallaría.
     finca = geo.a_etrs89(geo.leer_geometria(PINAREJOS), geo.leer_crs("EPSG:23030"))
     lon, lat = finca.exterior.coords[0]
     assert lon == pytest.approx(-2.08679277, abs=1e-7)
@@ -31,9 +30,9 @@ def test_desplazamiento_ed50_etrs89_es_de_unos_235_m():
 
 def test_superficie_pinarejos():
     finca = geo.a_etrs89(geo.leer_geometria(PINAREJOS), geo.leer_crs("EPSG:23030"))
-    # 450x200 + 230x200 = 136 000 m² medidos en la cuadrícula ED50.
+    # Hecho a mano: 450 x 200 + 230 x 200 = 136 000 m².
     assert geo.area_utm_m2(finca) == pytest.approx(136_000, abs=2)
-    # La geodésica difiere solo por el factor de escala UTM (<0,1 %).
+    # La geodésica se separa un poco por la deformación de UTM, menos de un 0,1 %.
     assert geo.area_geodesica_m2(finca) == pytest.approx(136_000, rel=1e-3)
 
 
@@ -51,7 +50,7 @@ def test_crs_desconocido_se_rechaza():
 def test_geometria_que_se_cruza_se_rechaza_sin_reparar():
     with pytest.raises(geo.EntradaInvalida, match="se cruza consigo mismo") as e:
         geo.leer_geometria(DUDOSA)
-    # El punto se escribe legible, sin notación científica.
+    # Y que el punto se lea bien, no como 4.45615e+06.
     assert "(578150, 4456150)" in str(e.value)
 
 
@@ -78,20 +77,21 @@ def test_wkt_no_valido(wkt, texto):
 
 
 def test_lat_lon_intercambiadas_se_detectan():
-    # En WKT el orden es x=longitud, y=latitud. Al revés, cae fuera de España.
+    # En WKT va primero la longitud. Si alguien pone la latitud primero, la
+    # finca acaba en la costa de Kenia y hay que avisar.
     wkt = "POLYGON ((40.24 -2.08, 40.25 -2.08, 40.25 -2.07, 40.24 -2.07, 40.24 -2.08))"
     with pytest.raises(geo.EntradaInvalida, match="no cae en España"):
         geo.a_etrs89(geo.leer_geometria(wkt), geo.leer_crs("EPSG:4258"))
 
 
 def test_crs_equivocado_se_detecta():
-    # Coordenadas UTM declaradas como grados.
+    # Coordenadas UTM con un sistema en grados.
     with pytest.raises(geo.EntradaInvalida):
         geo.a_etrs89(geo.leer_geometria(PINAREJOS), geo.leer_crs("EPSG:4326"))
 
 
 def test_otros_crs_dan_la_misma_superficie():
-    # La misma finca en ETRS89 UTM 30 y en grados debe medir lo mismo.
+    # La misma finca dada en UTM 30 o en grados tiene que medir lo mismo.
     finca = geo.a_etrs89(geo.leer_geometria(PINAREJOS), geo.leer_crs("EPSG:23030"))
     en_25830 = geo.proyectar(finca, CRS.from_epsg(25830))
     desde_25830 = geo.a_etrs89(en_25830, geo.leer_crs("EPSG:25830"))
