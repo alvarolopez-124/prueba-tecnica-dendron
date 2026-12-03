@@ -19,6 +19,10 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 Write-Host 'Construyendo y arrancando (la primera vez tarda unos minutos)...'
+# Sin esto BuildKit mete en cada build una atestación con la hora, la imagen
+# cambia aunque no cambie nada y cada vez que lanzabas el script se recreaban
+# api y web, cortando lo que estuviera haciendo quien tuviera la web abierta
+$env:BUILDX_NO_DEFAULT_ATTESTATIONS = '1'
 docker compose up -d --build --wait
 if ($LASTEXITCODE -ne 0) {
     Write-Host 'Algo ha fallado al arrancar. Mira los logs con: docker compose logs' -ForegroundColor Red

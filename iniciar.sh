@@ -17,6 +17,10 @@ if ! docker info >/dev/null 2>&1; then
 fi
 
 echo "Construyendo y arrancando (la primera vez tarda unos minutos)..."
+# Sin esto BuildKit mete en cada build una atestación con la hora, la imagen
+# cambia aunque no cambie nada y cada vez que lanzabas el script se recreaban
+# api y web, cortando lo que estuviera haciendo quien tuviera la web abierta
+export BUILDX_NO_DEFAULT_ATTESTATIONS=1
 if ! docker compose up -d --build --wait; then
   echo "Algo ha fallado al arrancar. Mira los logs con: docker compose logs" >&2
   exit 1

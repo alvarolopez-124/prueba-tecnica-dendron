@@ -47,6 +47,13 @@ services:
     depends_on:
       api:
         condition: service_healthy
+    # Pasa por el proxy de nginx hasta la API, así --wait no da el arranque por
+    # bueno hasta que la web y la API se hablan de verdad
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/api/salud"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
 
 volumes:
   pgdata:
