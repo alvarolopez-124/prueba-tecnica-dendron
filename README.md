@@ -11,7 +11,7 @@ Demo de una plataforma de gestión forestal. Das de alta una finca con su límit
 
 ## Arranque con un comando
 
-Solo hace falta Docker: en Windows y Mac Docker Desktop, abierto antes de lanzar nada (si no lo está el script te avisa), y en Linux Docker Engine con el plugin de Compose. Si no quieres instalar Docker más abajo están los pasos para arrancarlo a mano.
+Solo hace falta tener Docker. En Windows y Mac es Docker Desktop y tiene que estar abierto antes de lanzar el script (si no, el propio script te lo dice). Si no quieres instalar Docker más abajo explico cómo arrancarlo a mano.
 
 Desde la raíz del repo:
 
@@ -27,21 +27,15 @@ Construye y levanta la base de datos, la API y el frontend, espera a que todo es
 
 Para probarla dale a «Cargar ejemplo» y luego a «Dar de alta».
 
-Si prefieres no usar el script vale con Docker Compose directamente:
+Si no te apetece usar el script también vale con
 
 ```bash
 docker compose up -d
 ```
 
-y abrir http://localhost:3000 cuando acabe. La primera vez construye las imágenes él solo. Las diferencias con el script:
+y cuando acabe abres tú http://localhost:3000. Funciona igual, solo que no te abre el navegador y si actualizas el repo tienes que añadir `--build` para que vuelva a construir las imágenes.
 
-- No abre el navegador ni te dice las direcciones
-- No comprueba si Docker está abierto, si no lo está te sale el error de Docker tal cual
-- Si actualizas el repo no reconstruye las imágenes, para eso `docker compose up -d --build`
-
-El script por dentro hace `docker compose up -d --build --wait` y además desactiva las atestaciones de BuildKit (`BUILDX_NO_DEFAULT_ATTESTATIONS=1`). Sin eso cada build sale con un id distinto aunque no cambie nada y al relanzarlo se recreaban la API y la web, cortando a quien tuviera la página abierta.
-
-Una vez construido también se puede manejar desde Docker Desktop: en *Containers* sale el proyecto con sus tres contenedores (db, api y web) y desde ahí se arranca, se para y se ven los logs.
+Después de la primera vez también lo puedes arrancar y parar desde Docker Desktop, en *Containers* aparece el proyecto con sus tres contenedores (db, api y web).
 
 Para pararlo todo:
 
@@ -106,7 +100,7 @@ Abre http://localhost:5173 (en modo desarrollo el frontend va en el 5173, no en 
 Por si algo no arranca:
 
 - En Windows, si `python` no está en el PATH usa `py` (`py -m venv .venv`). Si PowerShell no te deja activar el entorno ejecuta antes `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass`
-- PostgreSQL queda en el puerto **5434**, no en el 5432. Lo cambié porque en mi máquina el 5432 lo tenía pillado otro programa y la API se habría conectado a una base de datos que no era la suya. Si el 5434 también está ocupado cambia `POSTGRES_PORT` y `DATABASE_URL` (ver Configuración)
+- PostgreSQL va en el puerto 5434 y no en el 5432. Lo cambié porque en mi máquina el 5432 lo tenía pillado otro programa y la API se habría conectado a una base de datos que no era la suya. Si el 5434 también está ocupado cambia `POSTGRES_PORT` y `DATABASE_URL` (ver Configuración)
 
 ## La API
 
@@ -126,7 +120,7 @@ curl http://localhost:8000/fincas/1
 
 Aparte de lo que pide el contrato (`id`, `nombre`, `superficie_ha`, `parcelas` y `capas`) la finca trae algunos campos de más: la geometría en GeoJSON para el mapa (la de la finca y la de cada recorte), la superficie geodésica de control, el huso UTM usado y el sistema de coordenadas original. La tabla se crea sola la primera vez que arranca.
 
-Todos los errores tienen la misma forma, `{"detail": "mensaje"}`, también cuando el JSON llega mal formado. Los mensajes están pensados para quien usa la aplicación, no para un programador. Por ejemplo con la finca dudosa del enunciado sale esto:
+Todos los errores tienen la misma forma, `{"detail": "mensaje"}`, también cuando el JSON llega mal formado. He intentado que los mensajes los entienda cualquiera que use la aplicación. Por ejemplo con la finca dudosa del enunciado sale esto:
 
 > Falta el sistema de coordenadas (por ejemplo «EPSG:23030»). No lo suponemos porque, con otro sistema, la misma finca caería en un sitio distinto. La geometría no es válida: el límite se cruza consigo mismo cerca del punto (578150, 4456150).
 
