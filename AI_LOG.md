@@ -36,13 +36,13 @@ Lo que más me ha servido es no dar nada por bueno sin una comprobación que no 
 
 ### 1. Una explicación técnica falsa que llegó a un commit
 
-Investigando la transformación de ED50 a ETRS89, la IA listó las transformaciones que tiene PROJ y la primera de la lista era la de Francia. De ahí sacó, y me lo contó como un hallazgo, que «PROJ usa por defecto la transformación de Francia y desplaza la finca unos 7 metros». Lo dejó escrito en un comentario del código, en el nombre de un test y en el mensaje de un commit.
+Investigando la transformación de ED50 a ETRS89, la IA listó las transformaciones que tiene PROJ y la primera de la lista era la de Francia. De ahí me sacó, y me lo contó como un hallazgo, que «PROJ usa por defecto la transformación de Francia y desplaza la finca unos 7 metros». Lo dejó escrito en un comentario del código, en el nombre de un test y en el mensaje de un commit.
 
 Era falso. Eso era solo el orden de una lista, lo que usa cualquier código normal (`Transformer.from_crs`) elige en cada punto la transformación válida para esa zona.
 
 Cómo me di cuenta: en la Parte A metimos una comprobación que calculaba la finca con esa supuesta transformación «de Francia» y la diferencia salió de 0 hectáreas. Si de verdad moviera la finca 7 metros algo tendría que haber cambiado. Lo investigamos y el desplazamiento real sin la rejilla es de unos 0,2 m.
 
-Qué hice: la decisión de usar la rejilla del IGN seguía siendo buena pero el motivo estaba mal. Lo corregí en un commit aparte (`fix(geo): corrige el motivo documentado de la rejilla del IGN`) que explica el error, en vez de reescribir el historial.
+Qué hice? la decisión de usar la rejilla del IGN seguía siendo buena pero el motivo estaba mal. Lo corregí en un commit aparte (`fix(geo): corrige el motivo documentado de la rejilla del IGN`) que explica el error, en vez de reescribir el historial.
 
 A partir de ahí cualquier explicación de la IA la quería con una prueba detrás, por muy convincente que sonara.
 
