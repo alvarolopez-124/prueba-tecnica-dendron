@@ -11,7 +11,9 @@ Demo de una plataforma de gestión forestal. Das de alta una finca con su límit
 
 ## Arranque con un comando
 
-Solo hace falta Docker (en Windows y Mac, Docker Desktop arrancado). Desde la raíz del repo:
+Solo hace falta Docker: en Windows y Mac Docker Desktop, abierto antes de lanzar nada (si no lo está el script te avisa), y en Linux Docker Engine con el plugin de Compose. Si no quieres instalar Docker más abajo están los pasos para arrancarlo a mano.
+
+Desde la raíz del repo:
 
 ```bash
 ./iniciar.sh                                                # Linux o macOS
@@ -25,11 +27,21 @@ Construye y levanta la base de datos, la API y el frontend, espera a que todo es
 
 Para probarla dale a «Cargar ejemplo» y luego a «Dar de alta».
 
-El script es solo un envoltorio, por debajo hace esto (que también se puede lanzar a mano):
+Si prefieres no usar el script vale con Docker Compose directamente:
 
 ```bash
-docker compose up -d --build --wait
+docker compose up -d
 ```
+
+y abrir http://localhost:3000 cuando acabe. La primera vez construye las imágenes él solo. Las diferencias con el script:
+
+- No abre el navegador ni te dice las direcciones
+- No comprueba si Docker está abierto, si no lo está te sale el error de Docker tal cual
+- Si actualizas el repo no reconstruye las imágenes, para eso `docker compose up -d --build`
+
+El script por dentro hace `docker compose up -d --build --wait` y además desactiva las atestaciones de BuildKit (`BUILDX_NO_DEFAULT_ATTESTATIONS=1`). Sin eso cada build sale con un id distinto aunque no cambie nada y al relanzarlo se recreaban la API y la web, cortando a quien tuviera la página abierta.
+
+Una vez construido también se puede manejar desde Docker Desktop: en *Containers* sale el proyecto con sus tres contenedores (db, api y web) y desde ahí se arranca, se para y se ven los logs.
 
 Para pararlo todo:
 
@@ -38,7 +50,7 @@ docker compose down        # las fincas guardadas se conservan
 docker compose down -v     # lo borra todo, fincas incluidas
 ```
 
-Si algún puerto está ocupado se cambia con `WEB_PORT`, `API_PORT` o `POSTGRES_PORT`, por ejemplo `WEB_PORT=3001 ./iniciar.sh`. Yo tuve que evitar el 8080 y el 5432 porque en mi máquina los usa otro programa, por eso el frontend va en el 3000 y PostgreSQL en el 5434.
+Si algún puerto está ocupado se cambia con `WEB_PORT`, `API_PORT` o `POSTGRES_PORT`, por ejemplo `WEB_PORT=3001 ./iniciar.sh` (en PowerShell `$env:WEB_PORT = "3001"` y luego el script). Yo tuve que evitar el 8080 y el 5432 porque en mi máquina los usa otro programa, por eso el frontend va en el 3000 y PostgreSQL en el 5434.
 
 Para simular que el Catastro falla con Docker, reinicia solo la API con otra dirección:
 
