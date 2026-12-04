@@ -84,8 +84,8 @@ Un par de detalles:
 
 ### Otras comprobaciones
 
-- Recalcular por otro camino: rehice los recortes en grados y medí cada trozo sobre el elipsoide. Salen las mismas 14 parcelas y la diferencia máxima es del 0,15 %, siempre en el mismo sentido. Es la deformación de UTM, no un fallo del recorte
-- No pasar de ED50 a ETRS89 (el error del que avisa el enunciado): la finca se va unos 235 m. Salen 16 parcelas, 10 que no son y faltan 8, y quedan **7,9 ha mal asignadas**
+- Recalcular por otro camino: rehice los recortes en grados y medí cada trozo sobre el elipsoide. Salen las mismas 14 parcelas y la diferencia máxima es del 0,15 %, siempre en el mismo sentido. Es la deformación de UTM y no un fallo del recorte
+- No pasar de ED50 a ETRS89 (el error del que avisa el enunciado): la finca se va unos 235 m. Salen 16 parcelas, 10 que no son y faltan 8, y quedan 7,9 ha mal asignadas
 - Mirarlo a ojo en el mapa oficial del Catastro. En la interfaz se pueden poner los lindes del WMS del Catastro encima de la ortofoto. Es una fuente que no tiene nada que ver con mi cálculo y sus lindes coinciden con los bordes de mis recortes: la 41, 42, 43, 48, 49 y 50 caen en su sitio y la 28, la 29 y la 1011 quedan en el hueco de la L
 - Usar PROJ sin la rejilla del IGN: la finca se mueve 0,18 m. Salen las mismas 14 parcelas pero se reparten de otra manera unos 70 m². Con esta finca la rejilla no cambia la respuesta, pero es la transformación oficial y con otras fincas sí podría
 

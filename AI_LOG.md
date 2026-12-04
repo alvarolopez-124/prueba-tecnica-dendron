@@ -23,7 +23,7 @@ Las decisiones de fondo las tomé yo, por ejemplo:
 - hacer la API en Python con FastAPI y no en Node, para que use directamente el mismo código del cálculo
 - montarlo por capas separadas: el cálculo por un lado, el cliente del Catastro por otro, la API encima y el frontend aparte
 - no meter el análisis en segundo plano para no arriesgar el contrato de la API
-- que la documentación se leyera natural
+- cómo tenía que quedar la documentación
 - firmar los commits con `Co-Authored-By` para que el uso de la IA se vea también en el historial
 
 Al acabar cada fase revisaba lo que se había hecho y los resultados antes de dar paso a la siguiente. Dentro de una fase, si la IA veía un problema (como el puerto de la base de datos o los colores repetidos del mapa) lo arreglaba y me lo explicaba, y yo decidía si se quedaba así.
@@ -44,21 +44,21 @@ Cómo me di cuenta: en la Parte A metimos una comprobación que calculaba la fin
 
 Qué hice: la decisión de usar la rejilla del IGN seguía siendo buena pero el motivo estaba mal. Lo corregí en un commit aparte (`fix(geo): corrige el motivo documentado de la rejilla del IGN`) que explica el error, en vez de reescribir el historial.
 
-Lo que me llevo: que una explicación suene muy convincente no quiere decir que esté comprobada.
+A partir de ahí cualquier explicación de la IA la quería con una prueba detrás, por muy convincente que sonara.
 
 ### 2. Una afirmación sobre los datos que nadie había comprobado
 
 En RESULTADOS.md la IA escribió que las 8 parcelas que devuelve el Catastro pero no tocan la finca «caen sobre todo en el hueco de la L». Sonaba razonable pero no estaba comprobado.
 
-Cómo se detectó: repasando el documento antes del commit, la propia IA lo marcó como afirmación sin verificar y lo comprobó con los datos. Solo 3 estaban en el hueco de la L. Las otras 5 ni siquiera tocaban el rectángulo de la finca y alguna quedaba a 100 metros, llegan porque el Catastro filtra por el rectángulo de cada parcela y no por su forma real.
+Esta vez lo pilló la propia IA repasando el documento antes del commit, lo marcó como algo sin verificar y lo miró con los datos. Solo 3 estaban en el hueco de la L. Las otras 5 ni siquiera tocaban el rectángulo de la finca y alguna quedaba a 100 metros, llegan porque el Catastro filtra por el rectángulo de cada parcela y no por su forma real.
 
-Qué hice: corregir el texto antes de que llegara al repo. La versión buena además explica mejor por qué hay que recortar con el polígono exacto.
+Se corrigió antes de llegar al repo y la versión buena encima explica mejor por qué hay que recortar con el polígono exacto.
 
 ### 3. Un error de redondeo que solo vio un test
 
 Para no saturar al Catastro las fincas grandes se consultan en trozos de 0,01 grados. La IA calculó cuántos trozos hacían falta con `ceil(ancho / 0.01)`, pero `0.02 / 0.01` da `2.0000000000000018` en coma flotante y ese redondeo añadía un trozo de más. El resultado salía bien, solo que con peticiones de sobra.
 
-Cómo me di cuenta: había un test que contaba las peticiones. Esperaba 6 y llegaron 8.
+Lo pilló un test que contaba las peticiones, esperaba 6 y llegaron 8.
 
 ### 4. Un test que llamaba a una función que no existe
 
@@ -74,16 +74,21 @@ En uno de los primeros tests del cruce la IA usó `geo.aplicar_lineal`, una func
 - Un mensaje de error poco claro. Con la latitud y la longitud al revés la finca se rechazaba con un mensaje genérico en vez del que explica el problema. Lo cazó un test
 - Un comentario que no era verdad. En los tests ponía que con las coordenadas al revés la finca acababa «en el océano Índico». En realidad cae en la costa de Kenia. Es una tontería, pero es otro ejemplo de algo que suena bien y nadie había comprobado
 
-### 7. Pruebas con un navegador limpio que no se parecía al mío
+### 7. Probar en un entorno que no se parecía al de los revisores
 
-La IA probaba la aplicación con un navegador automático recién abierto y todo salía bien. Al abrirla yo con mi navegador de siempre salieron dos fallos que sus pruebas no podían ver:
+La IA probaba la aplicación con un navegador automático recién abierto y todo salía bien. Cuando la abrí yo con mi navegador de siempre empezaron a salir cosas:
 
-- La página ni cargaba, nginx devolvía «400 Request Header Or Cookie Too Large». Las cookies de localhost no distinguen puerto así que el navegador mandaba las de otras apps que tengo en local y se pasaban del límite. Lo vi yo en pantalla
-- Al dar de alta salía «No hay conexión con el servidor». En los logs la petición ni había llegado. La causa era que cada vez que se lanzaba el script de arranque Docker recreaba la API y la web aunque no hubiera cambios (BuildKit mete una marca de tiempo en cada imagen) y la petición se cortaba a medias. Le pedí que no diera nada por cerrado sin entender el porqué y lo encontró reproduciéndolo. De paso salió un tercero, en modo desarrollo Vite daba 431 con esas mismas cookies
+- La página ni cargaba, nginx devolvía «400 Request Header Or Cookie Too Large». Las cookies de localhost no distinguen puerto y el navegador mandaba las de otras apps que tengo en local, que se pasaban del límite. En modo desarrollo pasaba lo mismo con Vite (431)
+- Al dar de alta salía «No hay conexión con el servidor» y en los logs la petición ni había llegado. Resultó que cada vez que se lanzaba el script de arranque Docker recreaba la API y la web aunque no hubiera cambios (BuildKit mete una marca de tiempo en cada imagen) y la petición se cortaba a medias. Le pedí que no lo diera por cerrado hasta entender por qué pasaba y lo encontró reproduciéndolo
 
-Qué hice: arreglar los tres (más margen para las cabeceras, el script ya no recrea lo que está en marcha y la web no se da por arrancada hasta que llega a la API) y cambiar la forma de probar. Ahora la prueba de punta a punta va con unos 30 KB de cookies, en Docker y en desarrollo, y relanzando el script con la página abierta.
+Con eso arreglado me quedaba la duda de si a los revisores les arrancaría a la primera, así que le pedí que lo probara como lo harían ellos, clonando el repo desde GitHub en una carpeta nueva. Salieron dos más:
 
-Lo que me llevo: que los tests pasen no quiere decir que funcione en el equipo de otra persona. Los revisores van a usar su navegador de diario, no uno limpio.
+- Con Docker Desktop cerrado el script de PowerShell soltaba un error en rojo que no se entendía en vez del aviso que tenía preparado
+- Al simular la caída del Catastro como explico en el README la API se reinicia, a veces cambia de IP dentro de Docker y la web seguía buscándola en la antigua (502)
+
+Todo está arreglado y cada fallo se reprodujo antes de darlo por bueno. La prueba de punta a punta ahora va con unos 30 KB de cookies, en Docker y en desarrollo, relanzando el script con la página abierta y desde un clon limpio.
+
+Para mí este es el caso que más enseña. Los tests pasaban todos, pero los revisores van a usar su propio ordenador y su navegador de diario y ahí es donde se veían los fallos.
 
 ## Lo que no he delegado
 
