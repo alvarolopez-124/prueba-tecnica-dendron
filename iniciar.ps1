@@ -2,7 +2,10 @@
 # Uso:  .\iniciar.ps1                  (o .\iniciar.ps1 -SinNavegador)
 param([switch]$SinNavegador)
 
-$ErrorActionPreference = 'Stop'
+# No uso 'Stop': en PowerShell 5.1 convierte en error cualquier cosa que docker
+# escriba por stderr y el script se cortaba sin llegar a los mensajes de abajo.
+# Los fallos de docker los miro con $LASTEXITCODE
+$ErrorActionPreference = 'Continue'
 Set-Location $PSScriptRoot
 
 $web = if ($env:WEB_PORT) { $env:WEB_PORT } else { '3000' }
@@ -12,7 +15,7 @@ if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
     Write-Host 'No encuentro Docker. Instálalo (Docker Desktop) o sigue los pasos sin Docker del README.' -ForegroundColor Red
     exit 1
 }
-docker info *> $null
+cmd /c "docker info >nul 2>&1"
 if ($LASTEXITCODE -ne 0) {
     Write-Host 'Docker está instalado pero no arrancado. Abre Docker Desktop, espera a que termine de arrancar y vuelve a ejecutar este script.' -ForegroundColor Red
     exit 1
